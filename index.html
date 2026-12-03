@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>《電力啟動》POWER ON!｜能源策略3D數位桌遊</title>
+
+  <!-- Google Fonts 繁體中文字型 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet" />
+
+  <!-- Font Awesome 6 Free (全站唯一圖示庫) -->
+  <link
+    rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css"
+    crossorigin="anonymous"
+    referrerpolicy="no-referrer"
+  />
+
+  <link rel="stylesheet" href="css/style.css" />
+
+  <!-- Three.js ES Module Import Map -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.165.0/build/three.module.js",
+        "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.165.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D 桌遊主畫布 -->
+  <div id="canvas-container" aria-label="3D 電力啟動桌遊場景"></div>
+
+  <!-- 頂部狀態與工具列 HUD -->
+  <header class="top-hud">
+    <div class="brand-area">
+      <div class="brand-badge">
+        <i class="fa-solid fa-bolt"></i>
+      </div>
+      <div class="brand-text">
+        <h1>《電力啟動》POWER ON! <span class="en-sub">｜能源策略3D數位桌遊</span></h1>
+        <p id="turn-banner" class="turn-banner">
+          <i class="fa-solid fa-circle-play"></i> 準備啟動能源局...
+        </p>
+      </div>
+    </div>
+
+    <div class="stats-strip">
+      <div class="stat-pill" title="剩餘行動點數">
+        <i class="fa-solid fa-cubes"></i>
+        <span>行動</span>
+        <strong id="hud-ap">3 / 3</strong>
+      </div>
+      <div class="stat-pill stat-power" title="本回合累計發電量">
+        <i class="fa-solid fa-plug-circle-bolt"></i>
+        <span>電力</span>
+        <strong id="hud-power">0</strong>
+      </div>
+      <div class="stat-pill stat-renew" title="牌堆頂部太陽與風力即時發電量">
+        <i class="fa-solid fa-sun"></i>
+        <span>太陽/風</span>
+        <strong id="hud-renew">1</strong>
+      </div>
+      <div class="stat-pill stat-tower" title="目前 3D 六角碳排放積木塔高度">
+        <i class="fa-solid fa-layer-group"></i>
+        <span>碳塔</span>
+        <strong id="hud-tower">0 層</strong>
+      </div>
+    </div>
+
+    <div class="hud-actions">
+      <button class="icon-btn" id="btn-cam-overview" title="全局桌面視角" aria-label="全局桌面視角">
+        <i class="fa-solid fa-table-cells-large"></i>
+      </button>
+      <button class="icon-btn" id="btn-cam-tower" title="六角碳塔特寫視角" aria-label="六角碳塔特寫視角">
+        <i class="fa-solid fa-cubes-stacked"></i>
+      </button>
+      <button class="icon-btn" id="btn-cam-top" title="俯視戰術視角" aria-label="俯視戰術視角">
+        <i class="fa-solid fa-eye"></i>
+      </button>
+      <button class="icon-btn" id="btn-toggle-sidebar" title="開啟或隱藏玩家排名與紀錄" aria-label="戰況面板">
+        <i class="fa-solid fa-trophy"></i>
+      </button>
+      <button class="icon-btn" id="btn-gallery" title="瀏覽全套牌卡總覽" aria-label="牌卡總覽">
+        <i class="fa-solid fa-swatchbook"></i>
+      </button>
+      <button class="icon-btn" id="btn-rules" title="遊戲規則說明" aria-label="遊戲規則">
+        <i class="fa-solid fa-book-open"></i>
+      </button>
+      <button class="icon-btn" id="btn-theme" title="切換明亮 / 深色模式" aria-label="切換主題">
+        <i class="fa-solid fa-moon"></i>
+      </button>
+      <button class="icon-btn" id="btn-sound" title="切換音效靜音" aria-label="切換音效">
+        <i class="fa-solid fa-volume-high"></i>
+      </button>
+      <button class="icon-btn btn-accent" id="btn-new-game" title="開始新局" aria-label="開始新局">
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- 特殊操作提示條（例如功能卡選城市、選場上免費拿牌、選對手） -->
+  <div id="prompt-banner" class="prompt-banner hidden">
+    <i class="fa-solid fa-hand-pointer"></i>
+    <span id="prompt-text">請選擇目標</span>
+    <div id="prompt-buttons" class="prompt-buttons"></div>
+  </div>
+
+  <!-- 右側玩家計分與即時紀錄面板（RWD 可收合） -->
+  <aside id="side-panel" class="side-panel">
+    <div class="panel-section">
+      <div class="panel-header">
+        <span><i class="fa-solid fa-ranking-star"></i> 玩家電網狀態</span>
+        <span class="deck-counters">
+          <i class="fa-solid fa-city"></i> <span id="city-deck-left">0</span>
+          <i class="fa-solid fa-clone"></i> <span id="game-deck-left">0</span>
+        </span>
+      </div>
+      <div id="players-list" class="players-list"></div>
+    </div>
+
+    <div class="panel-section log-section">
+      <div class="panel-header">
+        <span><i class="fa-solid fa-terminal"></i> 調度中心日誌</span>
+      </div>
+      <div id="game-log" class="game-log"></div>
+    </div>
+  </aside>
+
+  <!-- 3D 六角碳排放積木堆疊控制面板 -->
+  <section id="tower-control-panel" class="tower-control-panel hidden">
+    <div class="tower-header">
+      <div class="tower-title">
+        <i class="fa-solid fa-hexagon-nodes"></i>
+        <span>3D 六角碳排放立體堆疊</span>
+      </div>
+      <div class="tower-badge" id="tower-remaining-badge">剩餘 4 顆</div>
+    </div>
+    <p class="tower-tip">
+      <i class="fa-solid fa-circle-info"></i>
+      調整六角碳晶的水平位置與旋轉角度，穩穩疊在塔頂！若重心失衡倒塌將強制結束回合。
+    </p>
+    <div class="tower-sliders">
+      <label class="slider-row">
+        <span><i class="fa-solid fa-arrows-left-right"></i> 左右偏移</span>
+        <input type="range" id="slider-x" min="-0.38" max="0.38" step="0.02" value="0" />
+      </label>
+      <label class="slider-row">
+        <span><i class="fa-solid fa-arrows-up-down"></i> 前後偏移</span>
+        <input type="range" id="slider-z" min="-0.38" max="0.38" step="0.02" value="0" />
+      </label>
+      <label class="slider-row">
+        <span><i class="fa-solid fa-rotate"></i> 六角旋轉</span>
+        <input type="range" id="slider-rot" min="0" max="180" step="15" value="0" />
+      </label>
+    </div>
+    <div class="tower-actions">
+      <button id="btn-center-block" class="btn-secondary">
+        <i class="fa-solid fa-crosshairs"></i> 置中微調
+      </button>
+      <button id="btn-drop-block" class="btn-primary">
+        <i class="fa-solid fa-arrow-down-to-line"></i> 放下六角碳積木
+      </button>
+    </div>
+  </section>
+
+  <!-- 底部操作台（可伸縮收合 + 發電按鈕 + 場上快捷檢視 + 手牌區） -->
+  <section id="bottom-dock" class="bottom-dock">
+    <button id="btn-toggle-dock" class="dock-collapse-handle" title="收合或展開底部牌列以檢視完整 3D 桌面">
+      <i class="fa-solid fa-chevron-down"></i>
+      <span>收合牌列</span>
+    </button>
+    <div class="dock-toolbar">
+      <div class="dock-tabs">
+        <button class="dock-tab active" data-tab="hand">
+          <i class="fa-solid fa-hand"></i> 我的手牌 (<span id="hand-count">0</span>/8)
+        </button>
+        <button class="dock-tab" data-tab="supply">
+          <i class="fa-solid fa-layer-group"></i> 場上牌 (<span id="supply-count">6</span>)
+        </button>
+        <button class="dock-tab" data-tab="cities">
+          <i class="fa-solid fa-lightbulb"></i> 城市需求 (<span id="city-count">3</span>)
+        </button>
+      </div>
+
+      <div class="power-controls">
+        <button id="btn-power-renew" class="power-btn power-renew" title="免費啟動所有再生能源發電廠 (0 行動點)">
+          <i class="fa-solid fa-leaf"></i> <span>再生發電</span>
+        </button>
+        <button id="btn-power-coal" class="power-btn power-coal" title="消耗 1 行動點啟動燃煤發電廠">
+          <i class="fa-solid fa-industry"></i> <span>燃煤</span>
+        </button>
+        <button id="btn-power-gas" class="power-btn power-gas" title="消耗 1 行動點啟動燃氣發電廠">
+          <i class="fa-solid fa-fire-flame-curved"></i> <span>燃氣</span>
+        </button>
+        <button id="btn-power-nuclear" class="power-btn power-nuclear" title="消耗 1 行動點啟動核能發電廠">
+          <i class="fa-solid fa-radiation"></i> <span>核能</span>
+        </button>
+        <button id="btn-end-turn" class="power-btn btn-end-turn" title="結束本回合並補牌">
+          <i class="fa-solid fa-forward-step"></i> <span>結束回合</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- 手牌 / 場上牌 / 城市卡 橫向卡片列 -->
+    <div id="dock-cards-area" class="dock-cards-area"></div>
+
+    <!-- 頁尾：FB 粉絲專頁連結在 Copyright 上方 -->
+    <footer class="site-footer">
+      <div class="footer-social">
+        <a
+          href="https://www.facebook.com/happyliyuchilltiger/"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="fb-link"
+        >
+          <i class="fa-brands fa-facebook"></i>
+          <span>快樂鯉魚秋老虎</span>
+        </a>
+      </div>
+      <div class="footer-copy">Copyright © Liyuchiutiger Gongminshen</div>
+    </footer>
+  </section>
+
+  <!-- 網頁左下角可自由拖曳吉祥物（懸停霓虹彩色發光抖動） -->
+  <div id="mascot-widget" class="mascot-widget" title="拖曳我可以移動到畫面任何地方！">
+    <img src="image/LiyuChillGuy.svg" alt="快樂鯉魚秋老虎吉祥物" draggable="false" />
+  </div>
+
+  <!-- 開局設定彈窗 -->
+  <div id="modal-start" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2><i class="fa-solid fa-bolt"></i> 《電力啟動》POWER ON!｜能源策略3D數位桌遊</h2>
+      </div>
+      <div class="modal-body">
+        <p class="modal-lead">
+          興建發電廠、調度再生能源與傳統燃料，小心堆疊 <strong>3D 六角形碳排放積木塔</strong>，率先點亮城市奪得最多星星分數！
+        </p>
+        <div class="setup-group">
+          <label><i class="fa-solid fa-users"></i> 選擇總人數（可自由設定全真人、部分真人或對戰電腦）</label>
+          <div class="player-count-options">
+            <button class="count-opt" data-count="2">
+              <i class="fa-solid fa-user-group"></i> 2 人局
+            </button>
+            <button class="count-opt active" data-count="3">
+              <i class="fa-solid fa-users"></i> 3 人局（推薦）
+            </button>
+            <button class="count-opt" data-count="4">
+              <i class="fa-solid fa-users-line"></i> 4 人滿編
+            </button>
+          </div>
+        </div>
+        <div class="setup-group">
+          <div class="seat-preset-row">
+            <label><i class="fa-solid fa-sliders"></i> 玩家身分配置</label>
+            <div class="preset-btns">
+              <button type="button" class="mini-preset" id="preset-solo"><i class="fa-solid fa-user"></i> 單人+電腦</button>
+              <button type="button" class="mini-preset" id="preset-mix"><i class="fa-solid fa-user-group"></i> 混合真人</button>
+              <button type="button" class="mini-preset" id="preset-all-human"><i class="fa-solid fa-people-group"></i> 全真人</button>
+            </div>
+          </div>
+          <div id="seat-config-list" class="seat-config-list"></div>
+        </div>
+        <div class="quick-tips">
+          <div><i class="fa-solid fa-cubes"></i> 每回合 <strong>3 次行動</strong>：拿牌、興建/出功能卡、或啟動一種非再生電廠。</div>
+          <div><i class="fa-solid fa-leaf"></i> <strong>再生能源</strong>（太陽/風力/水力）免燃料且 <strong>0 行動點</strong>即可發電！</div>
+          <div><i class="fa-solid fa-hexagon-nodes"></i> 燃煤/燃氣需在 3D 碳塔上立體堆疊<strong>六角碳積木</strong>，倒塌將強制結束回合！</div>
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-start-confirm" class="btn-primary btn-lg">
+          <i class="fa-solid fa-play"></i> 啟動發電廠・開始遊戲
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 單張牌卡放大檢視彈窗 -->
+  <div id="modal-card-zoom" class="modal-backdrop hidden">
+    <div class="modal-card modal-zoom-card">
+      <div class="modal-header">
+        <h2 id="zoom-title"><i class="fa-solid fa-magnifying-glass-plus"></i> 牌卡詳細檢視</h2>
+        <button class="modal-close" id="btn-close-zoom" aria-label="關閉放大檢視">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body zoom-body">
+        <div id="zoom-canvas-wrap" class="zoom-canvas-wrap"></div>
+        <div id="zoom-info" class="zoom-info"></div>
+      </div>
+      <div class="modal-footer zoom-footer">
+        <button id="btn-zoom-cancel" class="btn-secondary">
+          <i class="fa-solid fa-xmark"></i> 關閉
+        </button>
+        <button id="btn-zoom-action" class="btn-primary hidden">
+          <i class="fa-solid fa-check"></i> 執行動作
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 全套牌卡總覽圖鑑彈窗 -->
+  <div id="modal-gallery" class="modal-backdrop hidden">
+    <div class="modal-card modal-gallery-card">
+      <div class="modal-header">
+        <h2><i class="fa-solid fa-swatchbook"></i> 《電力啟動》全套牌卡總覽</h2>
+        <button class="modal-close" id="btn-close-gallery" aria-label="關閉牌卡總覽">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="gallery-filter-bar" id="gallery-filter-bar">
+        <button class="gallery-tab active" data-filter="all"><i class="fa-solid fa-layer-group"></i> 全部牌卡</button>
+        <button class="gallery-tab" data-filter="plant"><i class="fa-solid fa-industry"></i> 發電廠卡</button>
+        <button class="gallery-tab" data-filter="action"><i class="fa-solid fa-wand-magic-sparkles"></i> 功能卡</button>
+        <button class="gallery-tab" data-filter="fuel"><i class="fa-solid fa-gas-pump"></i> 燃料卡</button>
+        <button class="gallery-tab" data-filter="city"><i class="fa-solid fa-lightbulb"></i> 城市卡</button>
+      </div>
+      <div class="modal-body gallery-grid" id="gallery-grid"></div>
+    </div>
+  </div>
+
+  <!-- 完整規則說明彈窗 -->
+  <div id="modal-rules" class="modal-backdrop hidden">
+    <div class="modal-card modal-wide">
+      <div class="modal-header">
+        <h2><i class="fa-solid fa-book-open"></i> 《電力啟動》3D 桌遊規則手冊</h2>
+        <button class="modal-close" id="btn-close-rules" aria-label="關閉規則">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="modal-body rules-content">
+        <h3><i class="fa-solid fa-flag-checkered"></i> 遊戲目標</h3>
+        <p>當城市牌堆耗盡、場上無法補滿 3 張城市卡時遊戲結束，獲得最多「城市星星」的玩家獲勝！</p>
+
+        <h3><i class="fa-solid fa-cubes"></i> 每回合 3 次行動（可重複、不限順序）</h3>
+        <ul>
+          <li><strong><i class="fa-solid fa-hand-holding"></i> 拿牌：</strong>直接點擊 3D 桌面或下方「場上牌」取得 1 張牌（手牌上限 8 張）。</li>
+          <li><strong><i class="fa-solid fa-helmet-safety"></i> 出牌：</strong>點擊手牌中的「發電廠卡」興建於面前，或打出「功能卡」立即執行效果。</li>
+          <li><strong><i class="fa-solid fa-bolt"></i> 非再生能源發電：</strong>消耗 1 行動點，一次啟動同類型的 1 座或多座發電廠（燃煤、燃氣或核能）。</li>
+          <li><strong><i class="fa-solid fa-leaf"></i> 再生能源發電（0 行動點）：</strong>太陽光電、風力發電（發電量看牌堆頂數字 0~2）與川流式水力（固定 1）完全不耗行動點與燃料！</li>
+        </ul>
+
+        <h3><i class="fa-solid fa-fire"></i> 非再生能源發電條件</h3>
+        <ul>
+          <li><strong>燃煤發電 (+4 電)：</strong>每座棄 1 張任意手牌，並於 3D 碳塔堆疊 <strong>4 顆六角碳積木</strong>。</li>
+          <li><strong>燃氣發電 (+3 電)：</strong>每座棄 1 張天然氣燃料卡（或 2 張任意手牌），並堆疊 <strong>2 顆六角碳積木</strong>。</li>
+          <li><strong>核能發電 (+6 電)：</strong>不產碳排！每座需棄 1 張核燃料（或 2 張手牌）與 1 張「核廢料貯存桶」（不可用手牌代替）。</li>
+        </ul>
+
+        <h3><i class="fa-solid fa-hexagon-nodes"></i> 3D 六角碳排放積木塔規則</h3>
+        <p>所有玩家共用同一座 3D 碳塔。若堆疊時重心失衡導致碳塔倒塌：本次發電失敗、肇事玩家<strong>強制結束本回合</strong>（不可領城市卡），且<strong>其他所有玩家各棄 1 張手牌</strong>，隨後清空碳塔重新開始。</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- 多人熱座換手保護彈窗（避免偷看下一位真人手牌） -->
+  <div id="modal-handoff" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2><i class="fa-solid fa-user-shield"></i> 請交換操作玩家</h2>
+      </div>
+      <div class="modal-body" style="text-align:center;">
+        <div style="font-size:2.4rem;color:#fbbf24;">
+          <i class="fa-solid fa-arrows-rotate"></i>
+        </div>
+        <p id="handoff-title" style="font-size:1.15rem;font-weight:900;color:var(--text-main);"></p>
+        <p class="modal-lead">
+          為避免其他真人玩家看到手牌，請交由下一位玩家就座後再點擊開始回合！
+        </p>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-handoff-confirm" class="btn-primary btn-lg">
+          <i class="fa-solid fa-play"></i> 我已就座・顯示手牌並開始
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 遊戲結束結算彈窗 -->
+  <div id="modal-gameover" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2><i class="fa-solid fa-crown"></i> 遊戲結束・能源總結算</h2>
+      </div>
+      <div class="modal-body">
+        <div id="gameover-rankings" class="gameover-rankings"></div>
+      </div>
+      <div class="modal-footer">
+        <button id="btn-play-again" class="btn-primary btn-lg">
+          <i class="fa-solid fa-rotate-right"></i> 再戰一局
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="js/ui.js"></script>
+</body>
+</html>
